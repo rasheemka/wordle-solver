@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wordle Solver</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Wordle Solver</h1>
+            <p class="subtitle">Get smart word recommendations based on your guesses</p>
+        </header>
+
+        <div class="settings-panel">
+            <h2>Settings</h2>
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" id="hardMode" checked>
+                    Hard Mode
+                </label>
+            </div>
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" id="advancedMode" checked>
+                    Advanced Algorithm (Slower, More Accurate)
+                </label>
+            </div>
+            <div class="setting-group">
+                <label class="toggle-label">
+                    <input type="checkbox" id="fullWordList">
+                    <span class="toggle-slider"></span>
+                    Use Full Word List (12,972 words)
+                </label>
+            </div>
+            <div class="setting-group">
+                <label class="toggle-label">
+                    <input type="checkbox" id="removeUsedAnswers">
+                    <span class="toggle-slider"></span>
+                    Remove Previously Used Answers
+                </label>
+            </div>
+            <div class="setting-group date-selector">
+                <label for="wordleDate">Wordle Date:</label>
+                <input type="date" id="wordleDate" min="2021-06-19" />
+                <button id="loadDateBtn" class="load-date-btn">Load Answer</button>
+                <button id="todayBtn" class="today-btn">Today</button>
+            </div>
+        </div>
+
+        <div class="game-panel">
+            <div id="answerStatus" class="answer-status">🔄 Loading today's answer...</div>
+            <h2>Your Guesses</h2>
+            <div id="guessesContainer">
+                <div class="guess-row" data-guess="1">
+                    <input type="text" class="guess-input" maxlength="5" placeholder="Guess 1">
+                    <div class="score-inputs">
+                        <button class="letter-btn" data-pos="0" data-state="gray">_</button>
+                        <button class="letter-btn" data-pos="1" data-state="gray">_</button>
+                        <button class="letter-btn" data-pos="2" data-state="gray">_</button>
+                        <button class="letter-btn" data-pos="3" data-state="gray">_</button>
+                        <button class="letter-btn" data-pos="4" data-state="gray">_</button>
+                    </div>
+                    <button class="add-guess-btn" onclick="autoScoreAndSubmit(1)">✓</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-panel">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-value" id="remainingCount">-</span>
+                    <span class="stat-label">Remaining Words</span>
+                </div>
+            </div>
+
+            <div class="recommendations">
+                <h3>💡 Recommended Next Guess</h3>
+                <div id="progressContainer" class="progress-container" style="display: none;">
+                    <div class="progress-bar">
+                        <div id="progressBar" class="progress-fill"></div>
+                    </div>
+                    <div id="progressText" class="progress-text">Calculating...</div>
+                </div>
+                <div id="recommendedWord" class="recommended-word">
+                    
+                </div>
+                <div id="topGuesses" class="top-guesses"></div>
+                <div class="recommendation-buttons">
+                    <button class="calculate-btn" onclick="calculateRecommendation()">🎯 Calculate Best Guess</button>
+                    <button class="use-recommendation-btn" onclick="useRecommendation()">✓ Use Recommendation</button>
+                </div>
+            </div>
+
+            <div class="word-list-section">
+                <h3>Possible Words <span id="wordListCount"></span></h3>
+                <div id="wordList" class="word-list"></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button onclick="resetGame()" class="btn-secondary">Reset Game</button>
+        </div>
+        
+        <!-- Benchmark Mode - Disabled for now
+        <div class="benchmark-panel">
+            <h2>🧪 Benchmark Mode</h2>
+            <p class="benchmark-description">Test the solver's performance across historical Wordle puzzles</p>
+            
+            <div class="benchmark-controls">
+                <div class="date-range">
+                    <label>
+                        Start Date:
+                        <input type="date" id="benchmarkStartDate" min="2021-06-19" />
+                    </label>
+                    <label>
+                        End Date:
+                        <input type="date" id="benchmarkEndDate" min="2021-06-19" />
+                    </label>
+                </div>
+                
+                <div class="benchmark-buttons">
+                    <button onclick="runBenchmark()" class="benchmark-btn">▶ Run Benchmark</button>
+                    <button onclick="stopBenchmark()" class="benchmark-stop-btn" disabled>⏹ Stop</button>
+                </div>
+            </div>
+            
+            <div id="benchmarkProgress" class="benchmark-progress" style="display: none;">
+                <div class="progress-bar">
+                    <div id="benchmarkProgressBar" class="progress-fill"></div>
+                </div>
+                <div id="benchmarkProgressText" class="progress-text"></div>
+            </div>
+            
+            <div id="benchmarkResults" class="benchmark-results" style="display: none;">
+                <h3>Results</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="benchmarkTotal">0</div>
+                        <div class="stat-label">Puzzles Tested</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="benchmarkAverage">0.0</div>
+                        <div class="stat-label">Avg Guesses</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="benchmarkSuccess">0%</div>
+                        <div class="stat-label">Success Rate</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="benchmarkFailures">0</div>
+                        <div class="stat-label">Failures</div>
+                    </div>
+                </div>
+                
+                <div class="distribution">
+                    <h4>Guess Distribution</h4>
+                    <div id="guessDistribution"></div>
+                </div>
+                
+                <div class="benchmark-actions">
+                    <button onclick="exportBenchmarkResults()" class="export-btn">📥 Export Results</button>
+                </div>
+            </div>
+        </div>
+        -->
+    </div>
+
+    <script src="wordlists.js"></script>
+    <script src="solver.js"></script>
+    <script src="solver_advanced.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
