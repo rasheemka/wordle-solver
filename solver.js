@@ -112,20 +112,16 @@ class WordleSolver {
             this.currentDate = dateStr;
             
             // Try direct NYT API first
-            let url = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
+            const directUrl = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
             
             try {
-                const response = await fetch(url, {
-                    mode: 'cors',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                });
+                console.log('Trying direct fetch from NYT API...');
+                const response = await fetch(directUrl);
                 
                 if (response.ok) {
                     const data = await response.json();
                     this.todayAnswer = data.solution.toUpperCase();
-                    this.currentPuzzleId = data.id; // Store puzzle ID for chronological filtering
+                    this.currentPuzzleId = data.id;
                     
                     // Store this answer with its date and ID
                     this.answersByDate.set(dateStr, {
@@ -146,38 +142,58 @@ class WordleSolver {
                     const todayStr = `${parts.find(p => p.type === 'year').value}-${parts.find(p => p.type === 'month').value}-${parts.find(p => p.type === 'day').value}`;
                     
                     if (dateStr === todayStr) {
-                        await this.updateHistoricalAnswers(dateStr);
+                        this.updateHistoricalAnswers(dateStr).catch(err => 
+                            console.warn('Could not update historical answers:', err)
+                        );
                     }
                     
-                    console.log('Fetched answer:', this.todayAnswer, 'for date:', dateStr, 'puzzle ID:', data.id);
+                    console.log('✓ Direct fetch succeeded:', this.todayAnswer, 'puzzle ID:', data.id);
                     return this.todayAnswer;
                 }
-            } catch (corsError) {
-                console.log('CORS error, trying proxy...', corsError);
+                
+                console.log('Direct fetch returned status:', response.status);
+            } catch (directError) {
+                console.log('Direct fetch failed (CORS or network issue):', directError.message);
             }
             
-            // If CORS fails, try with a CORS proxy
-            url = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`)}`;
+            // If direct fetch fails, try CORS proxies
+            const proxies = [
+                `https://corsproxy.io/?${encodeURIComponent(directUrl)}`,
+                `https://api.allorigins.win/raw?url=${encodeURIComponent(directUrl)}`,
+                `https://cors-anywhere.herokuapp.com/${directUrl}`
+            ];
             
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+            for (const proxyUrl of proxies) {
+                try {
+                    console.log('Trying proxy:', proxyUrl);
+                    const response = await fetch(proxyUrl);
+                    
+                    if (!response.ok) {
+                        console.log('Proxy returned status:', response.status);
+                        continue;
+                    }
+                    
+                    const text = await response.text();
+                    const data = JSON.parse(text);
+                    this.todayAnswer = data.solution.toUpperCase();
+                    this.currentPuzzleId = data.id;
+                    
+                    // Store this answer with its date and ID
+                    this.answersByDate.set(dateStr, {
+                        answer: this.todayAnswer,
+                        id: data.id,
+                        date: dateStr
+                    });
+                    
+                    console.log('✓ Proxy fetch succeeded:', this.todayAnswer, 'puzzle ID:', data.id);
+                    return this.todayAnswer;
+                } catch (proxyError) {
+                    console.log('Proxy failed:', proxyError.message);
+                    continue;
+                }
             }
             
-            const text = await response.text();
-            const data = JSON.parse(text);
-            this.todayAnswer = data.solution.toUpperCase();
-            this.currentPuzzleId = data.id; // Store puzzle ID
-            
-            // Store this answer with its date and ID
-            this.answersByDate.set(dateStr, {
-                answer: this.todayAnswer,
-                id: data.id,
-                date: dateStr
-            });
-            
-            console.log('Fetched answer via proxy:', this.todayAnswer, 'for date:', dateStr, 'puzzle ID:', data.id);
-            return this.todayAnswer;
+            throw new Error('All fetch methods failed - could not retrieve answer');
         } catch (error) {
             console.error('Error fetching answer for date:', error);
             throw error;
