@@ -11,6 +11,7 @@ class WordleSolver {
         this.hardMode = true;
         this.removeUsedAnswers = false;
         this.useFullWordList = false;  // Default to answer list only
+        this.useFullGuessPool = true;  // Default to using full word list for recommendations
         this.todayAnswer = null;
         this.currentDate = null; // Track which date we're solving for
         this.currentPuzzleId = null; // Puzzle ID for the current date
@@ -466,10 +467,13 @@ class WordleSolver {
         
         // Use advanced recursive algorithm if enabled
         if (this.advancedMode) {
+            // Choose guess pool based on setting
+            const guessPool = this.useFullGuessPool ? this.allWordsFiltered : this.activeWords;
+            
             return await AdvancedSolver.calculateBestGuessRecursive(
                 this.activeWords,
                 this.validWords,
-                this.allWordsFiltered,  // Pass filtered all-words list for broader guess pool
+                guessPool,  // Use selected guess pool
                 progressCallback
             );
         }

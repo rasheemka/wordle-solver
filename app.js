@@ -85,6 +85,10 @@ function setupEventListeners() {
         solver.advancedMode = e.target.checked;
     });
 
+    document.getElementById('fullGuessPool').addEventListener('change', (e) => {
+        solver.useFullGuessPool = e.target.checked;
+    });
+
     document.getElementById('fullWordList').addEventListener('change', (e) => {
         solver.useFullWordList = e.target.checked;
         resetGameWithoutConfirm();
