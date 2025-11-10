@@ -470,6 +470,9 @@ class WordleSolver {
             // Choose guess pool based on setting
             const guessPool = this.useFullGuessPool ? this.allWordsFiltered : this.activeWords;
             
+            console.log(`Guess pool: ${this.useFullGuessPool ? 'Full word list' : 'Answer list only'} (${guessPool.length} words)`);
+            console.log(`Possible answers: ${this.activeWords.length} words`);
+            
             return await AdvancedSolver.calculateBestGuessRecursive(
                 this.activeWords,
                 this.validWords,
