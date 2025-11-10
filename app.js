@@ -14,24 +14,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Set today's date in the date picker
     setTodayDate();
     
-    // Auto-fetch today's answer in the background (hidden)
+    // Auto-fetch today's answer in the background (hidden) with retry
     const statusElement = document.getElementById('answerStatus');
-    try {
-        const answer = await solver.fetchTodayAnswer();
-        console.log('Successfully fetched answer on load:', answer);
-        console.log('solver.todayAnswer is now:', solver.todayAnswer);
-        statusElement.textContent = '✓ Ready to solve today\'s Wordle!';
-        statusElement.className = 'answer-status loaded';
-        
-        // Hide after 2 seconds
-        setTimeout(() => {
-            statusElement.style.display = 'none';
-        }, 2000);
-    } catch (err) {
-        console.error('Could not auto-fetch today\'s answer:', err);
-        statusElement.textContent = '⚠️ Answer not loaded - manual scoring only';
-        statusElement.className = 'answer-status error';
+    
+    async function fetchWithRetry(maxRetries = 3, delayMs = 1000) {
+        for (let i = 0; i < maxRetries; i++) {
+            try {
+                console.log(`Attempting to fetch answer (attempt ${i + 1}/${maxRetries})...`);
+                const answer = await solver.fetchTodayAnswer();
+                console.log('Successfully fetched answer on load:', answer);
+                console.log('solver.todayAnswer is now:', solver.todayAnswer);
+                statusElement.textContent = '✓ Ready to solve today\'s Wordle!';
+                statusElement.className = 'answer-status loaded';
+                
+                // Hide after 2 seconds
+                setTimeout(() => {
+                    statusElement.style.display = 'none';
+                }, 2000);
+                return; // Success, exit
+            } catch (err) {
+                console.error(`Fetch attempt ${i + 1} failed:`, err);
+                
+                if (i < maxRetries - 1) {
+                    // Wait before retrying
+                    statusElement.textContent = `⏳ Loading answer (attempt ${i + 2}/${maxRetries})...`;
+                    statusElement.className = 'answer-status';
+                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                } else {
+                    // Final failure
+                    console.error('Could not auto-fetch today\'s answer after retries:', err);
+                    statusElement.textContent = '⚠️ Answer not loaded - click "Today" to retry';
+                    statusElement.className = 'answer-status error';
+                }
+            }
+        }
     }
+    
+    fetchWithRetry();
     
     updateUI();
     setupEventListeners();
@@ -546,28 +565,71 @@ async function loadDateAnswer() {
     statusElement.textContent = `🔄 Loading answer for ${dateStr}...`;
     statusElement.className = 'answer-status';
     
-    try {
-        const answer = await solver.fetchAnswerForDate(dateStr);
-        console.log(`Loaded answer for ${dateStr}:`, answer);
-        statusElement.textContent = `✓ Loaded Wordle for ${dateStr}`;
-        statusElement.className = 'answer-status loaded';
-        
-        // Reset game with new answer
-        resetGameWithoutConfirm();
-        
-        setTimeout(() => {
-            statusElement.style.display = 'none';
-        }, 2000);
-    } catch (err) {
-        console.error('Error loading date answer:', err);
-        statusElement.textContent = `⚠️ Could not load answer for ${dateStr}`;
-        statusElement.className = 'answer-status error';
+    // Retry logic for date loading
+    for (let i = 0; i < 3; i++) {
+        try {
+            console.log(`Loading answer for ${dateStr} (attempt ${i + 1}/3)...`);
+            const answer = await solver.fetchAnswerForDate(dateStr);
+            console.log(`Loaded answer for ${dateStr}:`, answer);
+            statusElement.textContent = `✓ Loaded Wordle for ${dateStr}`;
+            statusElement.className = 'answer-status loaded';
+            
+            // Reset game with new answer
+            resetGameWithoutConfirm();
+            
+            setTimeout(() => {
+                statusElement.style.display = 'none';
+            }, 2000);
+            return; // Success
+        } catch (err) {
+            console.error(`Attempt ${i + 1} failed:`, err);
+            
+            if (i < 2) {
+                statusElement.textContent = `⏳ Retrying ${dateStr} (attempt ${i + 2}/3)...`;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            } else {
+                statusElement.textContent = `⚠️ Could not load answer for ${dateStr}`;
+                statusElement.className = 'answer-status error';
+            }
+        }
     }
 }
 
 async function loadTodayAnswer() {
     setTodayDate();
-    await loadDateAnswer();
+    
+    const statusElement = document.getElementById('answerStatus');
+    statusElement.style.display = 'block';
+    statusElement.textContent = '🔄 Loading today\'s answer...';
+    statusElement.className = 'answer-status';
+    
+    // Retry logic
+    for (let i = 0; i < 3; i++) {
+        try {
+            console.log(`Loading today's answer (attempt ${i + 1}/3)...`);
+            const answer = await solver.fetchTodayAnswer();
+            console.log('Successfully loaded today\'s answer:', answer);
+            statusElement.textContent = '✓ Ready to solve today\'s Wordle!';
+            statusElement.className = 'answer-status loaded';
+            
+            resetGameWithoutConfirm();
+            
+            setTimeout(() => {
+                statusElement.style.display = 'none';
+            }, 2000);
+            return; // Success
+        } catch (err) {
+            console.error(`Attempt ${i + 1} failed:`, err);
+            
+            if (i < 2) {
+                statusElement.textContent = `⏳ Retrying (attempt ${i + 2}/3)...`;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            } else {
+                statusElement.textContent = '⚠️ Could not load today\'s answer';
+                statusElement.className = 'answer-status error';
+            }
+        }
+    }
 }
 
 // Benchmark Mode
