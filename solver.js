@@ -111,15 +111,33 @@ class WordleSolver {
             // Set the current date we're solving for
             this.currentDate = dateStr;
             
-            // Try direct NYT API first
             const directUrl = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
             
-            try {
-                console.log('Trying direct fetch from NYT API...');
-                const response = await fetch(directUrl);
-                
-                if (response.ok) {
-                    const data = await response.json();
+            // Try multiple CORS proxies in order - using query parameter format
+            const proxies = [
+                { name: 'cors.eu.org', url: `https://cors.eu.org/${directUrl}` },
+                { name: 'cors-proxy.htmldriven.com', url: `https://cors-proxy.htmldriven.com/?url=${directUrl}` },
+                { name: 'corsproxy.io', url: `https://corsproxy.io/?url=${encodeURIComponent(directUrl)}` }
+            ];
+            
+            for (const proxy of proxies) {
+                try {
+                    console.log(`Trying ${proxy.name}...`);
+                    const response = await fetch(proxy.url);
+                    
+                    if (!response.ok) {
+                        console.log(`${proxy.name} returned status:`, response.status);
+                        continue;
+                    }
+                    
+                    const text = await response.text();
+                    const data = JSON.parse(text);
+                    
+                    if (!data.solution || !data.id) {
+                        console.log(`${proxy.name} returned invalid data:`, text.substring(0, 100));
+                        continue;
+                    }
+                    
                     this.todayAnswer = data.solution.toUpperCase();
                     this.currentPuzzleId = data.id;
                     
@@ -147,53 +165,15 @@ class WordleSolver {
                         );
                     }
                     
-                    console.log('✓ Direct fetch succeeded:', this.todayAnswer, 'puzzle ID:', data.id);
-                    return this.todayAnswer;
-                }
-                
-                console.log('Direct fetch returned status:', response.status);
-            } catch (directError) {
-                console.log('Direct fetch failed (CORS or network issue):', directError.message);
-            }
-            
-            // If direct fetch fails, try CORS proxies
-            const proxies = [
-                `https://corsproxy.io/?${encodeURIComponent(directUrl)}`,
-                `https://api.allorigins.win/raw?url=${encodeURIComponent(directUrl)}`,
-                `https://cors-anywhere.herokuapp.com/${directUrl}`
-            ];
-            
-            for (const proxyUrl of proxies) {
-                try {
-                    console.log('Trying proxy:', proxyUrl);
-                    const response = await fetch(proxyUrl);
-                    
-                    if (!response.ok) {
-                        console.log('Proxy returned status:', response.status);
-                        continue;
-                    }
-                    
-                    const text = await response.text();
-                    const data = JSON.parse(text);
-                    this.todayAnswer = data.solution.toUpperCase();
-                    this.currentPuzzleId = data.id;
-                    
-                    // Store this answer with its date and ID
-                    this.answersByDate.set(dateStr, {
-                        answer: this.todayAnswer,
-                        id: data.id,
-                        date: dateStr
-                    });
-                    
-                    console.log('✓ Proxy fetch succeeded:', this.todayAnswer, 'puzzle ID:', data.id);
+                    console.log(`✓ Success via ${proxy.name}:`, this.todayAnswer, 'puzzle ID:', data.id);
                     return this.todayAnswer;
                 } catch (proxyError) {
-                    console.log('Proxy failed:', proxyError.message);
+                    console.log(`${proxy.name} failed:`, proxyError.message);
                     continue;
                 }
             }
             
-            throw new Error('All fetch methods failed - could not retrieve answer');
+            throw new Error('All CORS proxies failed - could not retrieve answer');
         } catch (error) {
             console.error('Error fetching answer for date:', error);
             throw error;
