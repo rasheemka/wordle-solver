@@ -141,6 +141,28 @@ h3 {
     height: 18px;
     cursor: pointer;
     flex-shrink: 0;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    border: 2px solid #667eea;
+    border-radius: 3px;
+    background: white;
+    position: relative;
+    outline: none;
+}
+
+.setting-item input[type="checkbox"]:checked {
+    background: #667eea;
+}
+
+.setting-item input[type="checkbox"]:checked::after {
+    content: '✓';
+    position: absolute;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    top: -2px;
+    left: 2px;
 }
 
 .setting-description {
