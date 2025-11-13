@@ -13510,6 +13510,7 @@ const WORD_LISTS = {
   "SHIFT",
   "GAYER",
   "THING",
+  "TINGE",
   "SALAD",
   "SHAVE",
   "HERON",
