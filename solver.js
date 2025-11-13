@@ -369,15 +369,23 @@ class WordleSolver {
     filterWordList(guess, score) {
         const wordSize = 5;
         
+        console.log(`\n=== Filtering for guess: ${guess}, score: ${JSON.stringify(score)} ===`);
+        console.log(`Before filtering: ${this.activeWords.length} words`);
+        console.log(`TINGE in list before: ${this.activeWords.includes('TINGE')}`);
+        
         // Remove the guess itself from both lists
         this.activeWords = this.activeWords.filter(w => w !== guess);
         this.allWordsFiltered = this.allWordsFiltered.filter(w => w !== guess);
+        
+        console.log(`After removing guess: ${this.activeWords.length} words, TINGE: ${this.activeWords.includes('TINGE')}`);
 
         // Filter based on green letters (exact matches)
         for (let i = 0; i < wordSize; i++) {
             if (score[i] === 'green') {
+                const beforeCount = this.activeWords.length;
                 this.activeWords = this.activeWords.filter(w => w[i] === guess[i]);
                 this.allWordsFiltered = this.allWordsFiltered.filter(w => w[i] === guess[i]);
+                console.log(`Green at pos ${i} (${guess[i]}): ${beforeCount} → ${this.activeWords.length} words, TINGE: ${this.activeWords.includes('TINGE')}`);
             }
         }
 
@@ -393,6 +401,9 @@ class WordleSolver {
                 }
             }
 
+            const beforeCount = this.activeWords.length;
+            const tingeCount = this.activeWords.includes('TINGE') ? this.countLetter('TINGE', guess[i]) : -1;
+            
             // Remove words with more instances than allowed
             this.activeWords = this.activeWords.filter(w => {
                 return this.countLetter(w, guess[i]) <= validCount;
@@ -400,15 +411,22 @@ class WordleSolver {
             this.allWordsFiltered = this.allWordsFiltered.filter(w => {
                 return this.countLetter(w, guess[i]) <= validCount;
             });
+            
+            console.log(`Gray at pos ${i} (${guess[i]}), validCount=${validCount}: ${beforeCount} → ${this.activeWords.length} words`);
+            if (tingeCount >= 0) {
+                console.log(`  TINGE has ${tingeCount} ${guess[i]}'s, needs <=${validCount}, still in list: ${this.activeWords.includes('TINGE')}`);
+            }
         }
 
         // Filter based on yellow letters (wrong position)
         for (let i = 0; i < wordSize; i++) {
             if (score[i] !== 'yellow') continue;
 
+            const beforeCount1 = this.activeWords.length;
             // Remove words that have the letter in the same position
             this.activeWords = this.activeWords.filter(w => w[i] !== guess[i]);
             this.allWordsFiltered = this.allWordsFiltered.filter(w => w[i] !== guess[i]);
+            console.log(`Yellow at pos ${i} (${guess[i]}), wrong position filter: ${beforeCount1} → ${this.activeWords.length} words, TINGE: ${this.activeWords.includes('TINGE')}`);
 
             // Count required instances
             let requiredCount = 1;
@@ -418,6 +436,9 @@ class WordleSolver {
                 }
             }
 
+            const beforeCount2 = this.activeWords.length;
+            const tingeCount = this.activeWords.includes('TINGE') ? this.countLetter('TINGE', guess[i]) : -1;
+            
             // Remove words that don't have enough instances
             this.activeWords = this.activeWords.filter(w => {
                 return this.countLetter(w, guess[i]) >= requiredCount;
@@ -425,7 +446,14 @@ class WordleSolver {
             this.allWordsFiltered = this.allWordsFiltered.filter(w => {
                 return this.countLetter(w, guess[i]) >= requiredCount;
             });
+            
+            console.log(`Yellow at pos ${i} (${guess[i]}), requiredCount=${requiredCount}: ${beforeCount2} → ${this.activeWords.length} words`);
+            if (tingeCount >= 0) {
+                console.log(`  TINGE has ${tingeCount} ${guess[i]}'s, needs >=${requiredCount}, still in list: ${this.activeWords.includes('TINGE')}`);
+            }
         }
+        
+        console.log(`=== End filtering. Final: ${this.activeWords.length} words, TINGE: ${this.activeWords.includes('TINGE')} ===\n`);
     }
 
     countLetter(word, letter) {
